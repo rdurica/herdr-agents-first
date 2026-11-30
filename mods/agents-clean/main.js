@@ -6,7 +6,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, home, notify, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 import { settleInTurn } from "./settle.js";
 import { git, settleTab, tabBusy } from "./close.js";
-import { terminalRows, titleOf } from "./terminals.js";
+import { agentTitle, autoNamed, terminalRows } from "./terminals.js";
 import { rememberSpaces } from "./recent.js";
 
 function find(node, id) {
@@ -39,21 +39,6 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
-// OpenCode prefixes its terminal title with "OC | "; only the session name is news.
-const sessionTitle = (s) => titleOf(s).replace(/^OC\s*\|\s*/i, "");
-
-
-// A tab nobody named is called by its place ("2"), and the new menu names an agent
-// tab after its program; both say nothing once the agent titles itself. A name
-// someone chose stays.
-const autoNamed = (tab, prog) => tab.name === prog || (!tab.named && /^\d+$/.test(tab.name ?? ""));
-
-function title(tab, a) {
-  const prog = a?.program?.name;
-  const live = sessionTitle(a?.title);
-  const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== a?.program?.key;
-  return autoNamed(tab, prog) && telling ? live : tab.name;
-}
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
@@ -460,10 +445,7 @@ export default class Agents extends View {
     // A row shows the tab's name or the agent's own title, never an automatic tab
     // number unless two rows would otherwise read the same; priority, pinned and
     // settled rows put their space above it.
-    const label = (a) => {
-      const tab = tabOf.get(a.tab);
-      return tab ? title(tab, a) : sessionTitle(a.title) || a.program?.name || "";
-    };
+    const label = (a) => agentTitle(tabOf.get(a.tab), a);
     // True when the row's name is still only the tab's automatic place number.
     const autoNumber = (a) => {
       const tab = tabOf.get(a.tab);

@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { loadMod } from "./load.mjs";
 
-const { terminalRows } = await loadMod("mods/agents-clean/terminals.js");
+const { agentTitle, terminalRows } = await loadMod("mods/agents-clean/terminals.js");
 
 const HOME = "/home/me";
 
@@ -229,5 +229,66 @@ describe("terminalRows", () => {
 
   test("returns no rows when there is nothing to show", () => {
     assert.deepEqual(rows({ spaces: [], panes: [] }), []);
+  });
+});
+
+describe("agentTitle", () => {
+  const agy = { key: "antigravity", name: "Antigravity" };
+  const claude = { key: "claude", name: "Claude Code" };
+  const opencode = { key: "opencode", name: "OpenCode" };
+
+  test("ignores a title that only repeats the terminal address or id", () => {
+    assert.equal(
+      agentTitle({ name: "Antigravity", named: true }, { address: "t91", title: "t91", program: agy }),
+      "Antigravity",
+    );
+    assert.equal(
+      agentTitle({ name: "Antigravity", named: true }, { address: "vps/t91", terminal: "t91", title: "t91", program: agy }),
+      "Antigravity",
+    );
+    assert.equal(
+      agentTitle({ name: "2", named: false }, { address: "t8z", title: "t8z", program: agy }),
+      "2",
+    );
+  });
+
+  test("uses a telling title when the tab is auto-named after its program or index", () => {
+    assert.equal(
+      agentTitle({ name: "Claude Code", named: true }, { address: "t8y", title: "Přechod hry na RTS", program: claude }),
+      "Přechod hry na RTS",
+    );
+    assert.equal(
+      agentTitle({ name: "2", named: false }, { address: "t8y", title: "Fix login", program: claude }),
+      "Fix login",
+    );
+  });
+
+  test("strips OpenCode prefix and leading spinner glyphs", () => {
+    assert.equal(
+      agentTitle({ name: "OpenCode", named: true }, { address: "t1", title: "⠋ OC | Auth refactor", program: opencode }),
+      "Auth refactor",
+    );
+  });
+
+  test("preserves a user-chosen or hook-chosen tab name", () => {
+    assert.equal(
+      agentTitle({ name: "Antigravity Agent Naming Issue", named: true }, { address: "t92", title: "Some title", program: agy }),
+      "Antigravity Agent Naming Issue",
+    );
+  });
+
+  test("ignores paths, user@host prompts, and program names or keys", () => {
+    for (const title of ["~/project", "/tmp/work", "C:\\Users\\me", "me@host:~", "Antigravity", "antigravity"]) {
+      assert.equal(
+        agentTitle({ name: "Antigravity", named: true }, { address: "t91", title, program: agy }),
+        "Antigravity",
+      );
+    }
+  });
+
+  test("falls back to program name when the tab is missing and title is not telling", () => {
+    assert.equal(agentTitle(null, { address: "t91", title: "t91", program: agy }), "Antigravity");
+    assert.equal(agentTitle(null, { address: "t91", title: "Custom session", program: agy }), "Custom session");
+    assert.equal(agentTitle(null, { address: "t91", title: "t91", program: null }), "");
   });
 });

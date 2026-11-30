@@ -11,12 +11,32 @@ function tilde(path, home) {
 // or / so a path still looks like one.
 export const titleOf = (title) => String(title ?? "").replace(/^[^\p{L}\p{N}~\/]+/u, "").trim();
 
+// OpenCode prefixes its terminal title with "OC | "; only the session name is news.
+const sessionTitle = (s) => titleOf(s).replace(/^OC\s*\|\s*/i, "");
+
+// A tab nobody named is called by its place ("2"), and the new menu names an agent
+// tab after its program; both say nothing once the agent titles itself. A name
+// someone chose stays.
+export const autoNamed = (tab, prog) => tab.name === prog || (!tab.named && /^\d+$/.test(tab.name ?? ""));
+
 // What the title says beyond the program: it still names something (not the
-// program itself, a path or a user@host prompt).
-function telling(title, program) {
-  if (!title || title.includes("@")) return false;
+// program itself, its terminal address, a path or a user@host prompt).
+function telling(title, program, address) {
+  if (!title || title === address || title.includes("@")) return false;
   if (/^([~/]|[A-Za-z]:[\\/])/.test(title)) return false;
-  return [program.name, program.key].every((n) => title.toLowerCase() !== String(n ?? "").toLowerCase());
+  return [program?.name, program?.key].every((n) => title.toLowerCase() !== String(n ?? "").toLowerCase());
+}
+
+// Display label for an agent row: prefers a telling session title when the tab
+// still only has an automatic name, while never letting a raw terminal address
+// (e.g. "t91") replace the tab or program name.
+export function agentTitle(tab, agent) {
+  const prog = agent?.program?.name;
+  const live = sessionTitle(agent?.title);
+  const addr = agent?.terminal ?? agent?.address;
+  const isTelling = telling(live, agent?.program, addr);
+  if (tab) return autoNamed(tab, prog) && isTelling ? live : tab.name;
+  return isTelling ? live : prog || "";
 }
 
 // One row per tab nobody reports an agent for, in the sidebar's order (spaces,
@@ -38,7 +58,7 @@ export function terminalRows({ spaces, panes, agents, focused, home }) {
       // the title adds something, what it works on.
       const title = program && !program.shell ? titleOf(pane.title) : "";
       const detail = program && !program.shell
-        ? [space.machine, program.name, telling(title, program) ? title : where].filter(Boolean).join(" · ")
+        ? [space.machine, program.name, telling(title, program, pane.terminal) ? title : where].filter(Boolean).join(" · ")
         : space.machine ? `${space.machine} · ${where}` : where;
       rows.push({
         space: space.id,
